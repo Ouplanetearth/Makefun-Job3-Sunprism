@@ -1,0 +1,689 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sunprism Valley</title>
+<style>
+  :root {
+    --ink: #0b0718;
+    --ink-2: #140d2b;
+    --panel: rgba(18, 12, 38, 0.82);
+    --panel-edge: rgba(255, 209, 102, 0.26);
+    --gold: #ffca63;
+    --gold-hot: #ffe9a8;
+    --sun: #ff9d3d;
+    --violet: #8f7bff;
+    --cyan: #8ff5ff;
+    --magenta: #ff8fd6;
+    --cream: #fff4d6;
+    --muted: #b6a8cf;
+    --display: Georgia, "Times New Roman", serif;
+    --ui: "Trebuchet MS", "Segoe UI", system-ui, sans-serif;
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body {
+    margin: 0;
+    height: 100%;
+    overflow: hidden;
+    background: #07040f;
+    color: var(--cream);
+    font-family: var(--ui);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  #stage {
+    position: fixed;
+    left: 50%;
+    top: 50%;
+    width: 1280px;
+    height: 720px;
+    margin: -360px 0 0 -640px;
+    transform-origin: 50% 50%;
+    overflow: hidden;
+    background: #0a0618;
+    user-select: none;
+  }
+
+  #game {
+    position: absolute;
+    inset: 0;
+    width: 1280px;
+    height: 720px;
+    display: block;
+    cursor: crosshair;
+  }
+
+  .hidden { display: none !important; }
+
+  /* ---------------------------------------------------------------- HUD */
+
+  #hud {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 5;
+  }
+
+  .hud-top {
+    position: absolute;
+    top: 16px;
+    left: 18px;
+    right: 18px;
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 14px;
+  }
+
+  .panel {
+    background: linear-gradient(160deg, rgba(31, 21, 58, 0.9), rgba(13, 9, 27, 0.86));
+    border: 1px solid var(--panel-edge);
+    border-radius: 12px;
+    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 226, 160, 0.08);
+  }
+
+  .label {
+    font-size: 10px;
+    letter-spacing: 0.24em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  .relic-card {
+    width: 268px;
+    padding: 10px 14px 12px;
+  }
+
+  .brand-name {
+    font-family: var(--display);
+    font-size: 15px;
+    letter-spacing: 0.2em;
+    color: var(--gold);
+    text-shadow: 0 0 14px rgba(255, 180, 60, 0.35);
+  }
+
+  .relic-row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    margin-top: 7px;
+  }
+
+  .relic-count {
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--gold-hot);
+    letter-spacing: 0.06em;
+  }
+
+  .relic-pips {
+    display: flex;
+    gap: 7px;
+    margin-top: 8px;
+  }
+
+  .pip {
+    width: 15px;
+    height: 15px;
+    transform: rotate(45deg);
+    border-radius: 2px;
+    border: 1px solid rgba(255, 207, 105, 0.34);
+    background: rgba(70, 51, 105, 0.55);
+    box-shadow: inset 0 0 6px rgba(0, 0, 0, 0.55);
+    transition: background 180ms ease, box-shadow 180ms ease;
+  }
+
+  .pip.lit {
+    background: linear-gradient(135deg, #fff3c4, #ffb43f);
+    border-color: #ffe9a8;
+    box-shadow: 0 0 12px rgba(255, 185, 70, 0.9), 0 0 22px rgba(255, 150, 40, 0.45);
+  }
+
+  .pip.lost {
+    background: linear-gradient(135deg, #3b2b5c, #170f2e);
+    border-color: rgba(150, 120, 230, 0.35);
+  }
+
+  .tide-card {
+    width: 250px;
+    padding: 10px 16px 12px;
+    text-align: center;
+    position: relative;
+  }
+
+  .tide-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .tide-level {
+    font-size: 10px;
+    letter-spacing: 0.1em;
+    color: var(--violet);
+  }
+
+  .tide-value {
+    font-family: var(--display);
+    font-size: 30px;
+    line-height: 1.1;
+    color: var(--cream);
+    text-shadow: 0 0 18px rgba(143, 123, 255, 0.45);
+  }
+
+  .tide-value.danger {
+    color: #ff9b9b;
+    text-shadow: 0 0 20px rgba(255, 80, 120, 0.7);
+  }
+
+  .tide-unit {
+    font-family: var(--ui);
+    font-size: 13px;
+    margin-left: 2px;
+    color: var(--muted);
+  }
+
+  .tide-bar {
+    height: 5px;
+    margin-top: 6px;
+    border-radius: 3px;
+    background: rgba(0, 0, 0, 0.5);
+    overflow: hidden;
+  }
+
+  #tide-fill {
+    height: 100%;
+    width: 100%;
+    border-radius: 3px;
+    background: linear-gradient(90deg, #8f7bff, #c26bff);
+    box-shadow: 0 0 10px rgba(160, 110, 255, 0.7);
+  }
+
+  .score-card {
+    width: 190px;
+    padding: 10px 16px 12px;
+    text-align: right;
+  }
+
+  .score-card #score {
+    display: block;
+    margin-top: 4px;
+    font-family: var(--display);
+    font-size: 28px;
+    line-height: 1.05;
+    color: var(--gold-hot);
+    letter-spacing: 0.04em;
+    font-variant-numeric: tabular-nums;
+    text-shadow: 0 0 18px rgba(255, 190, 80, 0.3);
+  }
+
+  .toast {
+    position: absolute;
+    left: 50%;
+    bottom: 128px;
+    transform: translateX(-50%) translateY(8px);
+    padding: 7px 16px;
+    border-radius: 999px;
+    background: rgba(12, 8, 24, 0.82);
+    border: 1px solid rgba(255, 209, 102, 0.28);
+    color: var(--gold-hot);
+    font-size: 13px;
+    letter-spacing: 0.06em;
+    opacity: 0;
+    transition: opacity 220ms ease, transform 220ms ease;
+    white-space: nowrap;
+  }
+
+  .toast.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+
+  .hotbar-wrap {
+    position: absolute;
+    left: 50%;
+    bottom: 18px;
+    transform: translateX(-50%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .hint {
+    font-size: 11px;
+    letter-spacing: 0.12em;
+    color: rgba(214, 199, 240, 0.66);
+    text-shadow: 0 1px 4px #000;
+  }
+
+  .hotbar {
+    display: flex;
+    gap: 8px;
+    padding: 8px;
+    border-radius: 14px;
+    background: rgba(12, 8, 24, 0.72);
+    border: 1px solid rgba(255, 209, 102, 0.16);
+    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45);
+    pointer-events: auto;
+  }
+
+  .slot {
+    position: relative;
+    width: 74px;
+    height: 70px;
+    border-radius: 10px;
+    border: 1px solid rgba(255, 240, 200, 0.12);
+    background: linear-gradient(170deg, rgba(48, 35, 84, 0.85), rgba(19, 13, 36, 0.9));
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    cursor: pointer;
+    transition: border-color 140ms ease, transform 140ms ease, box-shadow 140ms ease;
+  }
+
+  .slot:hover { border-color: rgba(255, 209, 102, 0.4); }
+
+  .slot.active {
+    border-color: var(--gold);
+    transform: translateY(-4px);
+    box-shadow: 0 0 0 1px rgba(255, 209, 102, 0.5), 0 0 20px rgba(255, 180, 60, 0.4), inset 0 0 18px rgba(255, 180, 60, 0.12);
+  }
+
+  .slot.empty { opacity: 0.5; }
+
+  .slot .key {
+    position: absolute;
+    top: 4px;
+    left: 6px;
+    font-size: 9px;
+    color: rgba(255, 240, 200, 0.5);
+  }
+
+  .slot .count {
+    position: absolute;
+    top: 3px;
+    right: 6px;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--gold-hot);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .slot .icon {
+    width: 30px;
+    height: 30px;
+    display: block;
+  }
+
+  .slot .name {
+    font-size: 9px;
+    letter-spacing: 0.08em;
+    color: rgba(232, 220, 255, 0.78);
+    text-transform: uppercase;
+  }
+
+  /* ---------------------------------------------------------------- overlays */
+
+  .overlay {
+    position: absolute;
+    inset: 0;
+    z-index: 9;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: auto;
+  }
+
+  .title-scrim {
+    position: absolute;
+    inset: 0;
+    background:
+      radial-gradient(70% 80% at 22% 45%, rgba(10, 6, 22, 0.32), rgba(6, 4, 14, 0.78) 72%),
+      linear-gradient(90deg, rgba(8, 5, 18, 0.9) 0%, rgba(8, 5, 18, 0.55) 46%, rgba(8, 5, 18, 0.2) 100%);
+  }
+
+  .title-main {
+    position: absolute;
+    left: 76px;
+    top: 96px;
+    width: 570px;
+  }
+
+  .eyebrow {
+    font-size: 11px;
+    letter-spacing: 0.4em;
+    text-transform: uppercase;
+    color: rgba(255, 216, 140, 0.72);
+  }
+
+  h1 {
+    margin: 12px 0 14px;
+    font-family: var(--display);
+    font-weight: 700;
+    font-size: 92px;
+    line-height: 0.86;
+    letter-spacing: 0.015em;
+    color: var(--cream);
+    text-transform: uppercase;
+    text-shadow: 0 6px 30px rgba(0, 0, 0, 0.6);
+  }
+
+  h1 .sun {
+    background: linear-gradient(180deg, #fff3c2 8%, #ffc655 52%, #ff8a3d 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    filter: drop-shadow(0 0 24px rgba(255, 160, 50, 0.5));
+  }
+
+  .tagline {
+    margin: 0 0 26px;
+    max-width: 430px;
+    font-size: 18px;
+    line-height: 1.5;
+    color: rgba(255, 240, 214, 0.82);
+    letter-spacing: 0.02em;
+  }
+
+  .btn {
+    position: relative;
+    border: 0;
+    cursor: pointer;
+    font-family: var(--ui);
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    padding: 15px 34px;
+    border-radius: 10px;
+    color: #2a1704;
+    background: linear-gradient(180deg, #ffe9a8, #ffc152 55%, #f59a35);
+    box-shadow: 0 10px 26px rgba(255, 145, 40, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.6);
+    transition: transform 140ms ease, box-shadow 140ms ease, filter 140ms ease;
+  }
+
+  .btn:hover {
+    transform: translateY(-2px);
+    filter: brightness(1.06);
+    box-shadow: 0 14px 32px rgba(255, 145, 40, 0.44), inset 0 1px 0 rgba(255, 255, 255, 0.7);
+  }
+
+  .btn:active { transform: translateY(0); }
+
+  .footnote {
+    margin: 16px 0 0;
+    max-width: 450px;
+    font-size: 12px;
+    line-height: 1.6;
+    color: rgba(205, 190, 232, 0.62);
+  }
+
+  .title-bar {
+    position: absolute;
+    left: 58px;
+    right: 58px;
+    bottom: 38px;
+    display: flex;
+    align-items: stretch;
+    gap: 26px;
+    padding: 15px 24px;
+    border-radius: 14px;
+    background: linear-gradient(165deg, rgba(31, 21, 58, 0.82), rgba(11, 7, 24, 0.9));
+    border: 1px solid rgba(255, 209, 102, 0.22);
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
+    backdrop-filter: blur(5px);
+  }
+
+  .control {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 7px;
+    padding-right: 24px;
+    border-right: 1px solid rgba(255, 226, 160, 0.12);
+  }
+
+  .ctrl-label {
+    font-size: 11px;
+    letter-spacing: 0.04em;
+    color: rgba(232, 220, 255, 0.78);
+    white-space: nowrap;
+  }
+
+  .keys {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+    color: rgba(255, 240, 210, 0.55);
+  }
+
+  kbd {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 22px;
+    height: 22px;
+    padding: 0 6px;
+    border-radius: 5px;
+    background: rgba(60, 45, 100, 0.7);
+    border: 1px solid rgba(255, 226, 160, 0.24);
+    border-bottom-width: 2px;
+    font-family: var(--ui);
+    font-size: 10.5px;
+    font-weight: 700;
+    color: var(--gold-hot);
+  }
+
+  .lore {
+    margin-left: auto;
+    max-width: 330px;
+    align-self: center;
+    font-size: 11.5px;
+    line-height: 1.62;
+    color: rgba(196, 182, 226, 0.7);
+  }
+
+  .title-actions { display: flex; flex-direction: column; align-items: flex-start; }
+
+  .overlay .btn { pointer-events: auto; }
+
+  .title-scrim {
+    background:
+      linear-gradient(102deg, rgba(6, 4, 14, 0.92) 0%, rgba(6, 4, 14, 0.72) 30%, rgba(6, 4, 14, 0.16) 62%, rgba(6, 4, 14, 0.28) 100%),
+      linear-gradient(0deg, rgba(5, 3, 12, 0.72) 0%, rgba(5, 3, 12, 0) 32%);
+  }
+
+  /* ---------------------------------------------------------------- end card */
+
+  .end-scrim {
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(58% 62% at 50% 46%, rgba(9, 5, 20, 0.5), rgba(5, 3, 12, 0.9));
+    backdrop-filter: blur(2px);
+  }
+
+  .end-card {
+    position: relative;
+    width: 620px;
+    padding: 32px 38px 28px;
+    text-align: center;
+    border-radius: 18px;
+    background: linear-gradient(168deg, rgba(36, 24, 66, 0.95), rgba(12, 8, 26, 0.97));
+    border: 1px solid rgba(255, 209, 102, 0.34);
+    box-shadow: 0 30px 70px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 230, 170, 0.12);
+  }
+
+  .end-card h2 {
+    margin: 10px 0 8px;
+    font-family: var(--display);
+    font-size: 36px;
+    line-height: 1.1;
+    letter-spacing: 0.04em;
+    color: var(--gold-hot);
+    text-transform: uppercase;
+    text-shadow: 0 0 30px rgba(255, 170, 50, 0.4);
+  }
+
+  .end-card.lost h2 {
+    color: #b8a6ff;
+    text-shadow: 0 0 30px rgba(120, 90, 240, 0.45);
+  }
+
+  .end-line {
+    margin: 0 0 22px;
+    font-size: 13.5px;
+    line-height: 1.55;
+    color: rgba(222, 210, 245, 0.72);
+  }
+
+  .stats {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 10px;
+    padding: 14px 0;
+    border-top: 1px solid rgba(255, 226, 160, 0.14);
+    border-bottom: 1px solid rgba(255, 226, 160, 0.14);
+  }
+
+  .stats > div {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .stat-label {
+    font-size: 9px;
+    letter-spacing: 0.18em;
+    color: var(--muted);
+  }
+
+  .stats > div > span:last-child {
+    font-family: var(--display);
+    font-size: 20px;
+    color: var(--cream);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .final-score {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 18px;
+    margin: 18px 0 20px;
+  }
+
+  .final-score #end-score {
+    font-family: var(--display);
+    font-size: 40px;
+    color: var(--gold-hot);
+    letter-spacing: 0.04em;
+    font-variant-numeric: tabular-nums;
+    text-shadow: 0 0 24px rgba(255, 185, 70, 0.4);
+  }
+
+  .end-card .footnote {
+    max-width: none;
+    margin-top: 14px;
+    font-size: 11px;
+  }
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="game" width="1280" height="720" aria-label="Sunprism Valley: a voxel valley where golden sunbeams are bent with mirrors to ignite six Sun Relics before the shadow-tide rises"></canvas>
+
+  <div id="hud" class="hidden" aria-hidden="true">
+    <div class="hud-top">
+      <div class="panel relic-card">
+        <div class="brand-name">SUNPRISM VALLEY</div>
+        <div class="relic-row">
+          <span class="label">Relics Lit</span>
+          <span id="relic-count" class="relic-count">0 / 6</span>
+        </div>
+        <div id="relic-pips" class="relic-pips"></div>
+      </div>
+
+      <div class="panel tide-card">
+        <div class="tide-head">
+          <span class="label">Shadow Tide</span>
+          <span id="tide-level" class="tide-level">LV 1</span>
+        </div>
+        <div id="tide-value" class="tide-value"><span id="tide-count">15</span><span class="tide-unit">s</span></div>
+        <div class="tide-bar"><div id="tide-fill"></div></div>
+      </div>
+
+      <div class="panel score-card">
+        <span class="label">Score</span>
+        <span id="score">0</span>
+      </div>
+    </div>
+
+    <div id="toast" class="toast"></div>
+
+    <div class="hotbar-wrap">
+      <div class="hint">1–5 select · click to mine / place / remove · R rotate mirror</div>
+      <div id="hotbar" class="hotbar"></div>
+    </div>
+  </div>
+
+  <section id="title" class="overlay">
+    <div class="title-scrim"></div>
+    <div class="title-main">
+      <div class="eyebrow">A Voxel Sun-Sandbox</div>
+      <h1><span class="sun">SUN</span>PRISM<br>VALLEY</h1>
+      <p class="tagline">Carve the valley. Bend the light.<br>Outrun the dark tide.</p>
+      <div class="title-actions">
+        <button id="start" class="btn"><span>Enter the Valley</span></button>
+        <p class="footnote">The shadow-tide rises from the valley floor every 15 seconds. Dig crystal and prism-ore, raise mirrors and splitters, and ignite all six Sun Relics before the dark swallows them.</p>
+      </div>
+    </div>
+
+    <aside class="title-bar">
+      <div class="control">
+        <span class="keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span>
+        <span class="ctrl-label">Walk <em>(or arrows)</em></span>
+      </div>
+      <div class="control">
+        <span class="keys"><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd><kbd>4</kbd><kbd>5</kbd></span>
+        <span class="ctrl-label">Pickaxe · Stone · Mirror · Prism · Sun Torch</span>
+      </div>
+      <div class="control">
+        <span class="keys"><kbd>Click</kbd></span>
+        <span class="ctrl-label">Mine / place / remove</span>
+      </div>
+      <div class="control">
+        <span class="keys"><kbd>R</kbd></span>
+        <span class="ctrl-label">Rotate a mirror</span>
+      </div>
+      <div class="lore">A Sky Obelisk pours golden light along the high sunline. Mirrors turn it, prisms split it, and a beam that reaches a relic wakes it forever.</div>
+    </aside>
+  </section>
+
+  <section id="end" class="overlay hidden">
+    <div class="end-scrim"></div>
+    <div id="end-card" class="end-card panel">
+      <div id="end-kicker" class="eyebrow">The Valley Blazes</div>
+      <h2 id="end-title">All Six Relics Lit</h2>
+      <p id="end-line" class="end-line">Sunlight floods the valley and the shadow-tide recoils.</p>
+      <div class="stats">
+        <div><span class="stat-label">Relics</span><span id="end-relics">6 / 6</span></div>
+        <div><span class="stat-label">Blocks Mined</span><span id="end-mined">0</span></div>
+        <div><span class="stat-label">Light Pieces</span><span id="end-placed">0</span></div>
+        <div><span class="stat-label">Time</span><span id="end-time">0:00</span></div>
+      </div>
+      <div class="final-score"><span class="label">Final Score</span><span id="end-score">0</span></div>
+      <button id="restart" class="btn"><span>Restart</span></button>
+      <p class="footnote">Press <kbd>Enter</kbd> to return to the valley.</p>
+    </div>
+  </section>
+</div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>

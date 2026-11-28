@@ -1,0 +1,6 @@
+[
+  { "name": "01-title.jpg", "query": "?scene=1&seed=20261128" },
+  { "name": "02-gameplay.jpg", "query": "?scene=2&seed=20261128" },
+  { "name": "03-sunbeams.jpg", "query": "?scene=3&seed=20261128" },
+  { "name": "04-victory.jpg", "query": "?scene=4&seed=20261128" }
+]
