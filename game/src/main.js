@@ -97,8 +97,11 @@ function runGame() {
     last = now;
 
     const playing = game.mode() === MODE_PLAY;
-    const hover = playing ? renderer.pick(game.world, input.mouse) : null;
-    const clicks = input.takeClicks(now);
+    const hover = playing ? renderer.pick(game.world, input.mouse.x, input.mouse.y) : null;
+    // A click arrives as a stage pixel; be the one to translate it into the valley column under it.
+    const clicks = input.takeClicks(now)
+      .map((click) => renderer.pick(game.world, click.x, click.y))
+      .filter(Boolean);
     const slots = input.takeSlots();
     const rotate = input.takeRotation();
 

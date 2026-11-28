@@ -1,12 +1,21 @@
 // Sparks, dust and floating words. Everything here is a few dozen particles in world space so it
-// sorts naturally with the isometric camera and needs no assets: mining throws block-coloured dust,
-// placing a light piece snaps a ring of gold, and a relic waking bursts into embers and light.
+// sorts naturally with the isometric camera and needs no assets: mining throws spinning voxel
+// fragments, placing a light piece snaps a ring of gold, and a relic waking bursts into embers.
+
+/** A face of a hex colour, darkened by `f`. */
+function shade(hex, f) {
+  const n = parseInt(hex.slice(1), 16);
+  const r = Math.min(255, Math.round(((n >> 16) & 255) * f));
+  const g = Math.min(255, Math.round(((n >> 8) & 255) * f));
+  const b = Math.min(255, Math.round((n & 255) * f));
+  return `rgb(${r},${g},${b})`;
+}
 
 export function createFx() {
   const particles = [];
   const texts = [];
 
-  function spawn(x, y, z, color, { speed = 2, life = 0.7, size = 3, gravity = 9, up = 1.4 } = {}) {
+  function spawn(x, y, z, color, { speed = 2, life = 0.7, size = 3, gravity = 9, up = 1.4, voxel = false } = {}) {
     const angle = Math.random() * Math.PI * 2;
     const reach = Math.random() * speed;
     particles.push({
@@ -19,6 +28,9 @@ export function createFx() {
       life,
       max: life,
       size: size * (0.6 + Math.random() * 0.8),
+      voxel,
+      spin: Math.random() * Math.PI * 2,
+      spinRate: (Math.random() - 0.5) * 9,
     });
   }
 
@@ -61,6 +73,7 @@ export function createFx() {
       p.x += p.vx * dt;
       p.y += p.vy * dt;
       p.z += p.vz * dt;
+      p.spin += p.spinRate * dt;
     }
     for (let i = texts.length - 1; i >= 0; i -= 1) {
       const t = texts[i];
@@ -74,10 +87,44 @@ export function createFx() {
     for (const p of particles) {
       const at = project(p.x, p.y, p.z);
       const alpha = Math.max(0, p.life / p.max);
-      ctx.globalAlpha = alpha;
-      ctx.fillStyle = p.color;
       const s = p.size * (0.55 + alpha * 0.7);
-      ctx.fillRect(at.x - s / 2, at.y - s / 2, s, s);
+      ctx.globalAlpha = alpha;
+      if (p.voxel) {
+        // A tumbling little three-face cube, so a dig really throws pieces of the block it broke.
+        ctx.save();
+        ctx.translate(at.x, at.y);
+        ctx.rotate(p.spin);
+        const w = s * 0.95;
+        const h = s * 0.5;
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.moveTo(0, -h);
+        ctx.lineTo(w, 0);
+        ctx.lineTo(0, h);
+        ctx.lineTo(-w, 0);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = shade(p.color, 0.68);
+        ctx.beginPath();
+        ctx.moveTo(w, 0);
+        ctx.lineTo(0, h);
+        ctx.lineTo(0, h + s * 0.75);
+        ctx.lineTo(w, s * 0.75);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = shade(p.color, 0.46);
+        ctx.beginPath();
+        ctx.moveTo(0, h);
+        ctx.lineTo(-w, 0);
+        ctx.lineTo(-w, s * 0.75);
+        ctx.lineTo(0, h + s * 0.75);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      } else {
+        ctx.fillStyle = p.color;
+        ctx.fillRect(at.x - s / 2, at.y - s / 2, s, s);
+      }
     }
     ctx.globalAlpha = 1;
     for (const t of texts) {

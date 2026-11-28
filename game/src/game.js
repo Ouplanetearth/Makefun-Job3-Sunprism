@@ -38,6 +38,10 @@ export function createGame(random) {
     mined: 0,
     placed: 0,
     torches: 0,
+    mirrors: 0,
+    maxChain: 0,
+    maxTide: 0,
+    blaze: 0,
     surgeCount: 0,
     nextSurge: TIDE_PERIOD,
     tide: 0,
@@ -54,7 +58,7 @@ export function createGame(random) {
     anim: 0,
   };
 
-  let beams = { segments: [], lit: new Set(), beams: 0, y: BEAM_Y };
+  let beams = { segments: [], lit: new Set(), beams: 0, chain: 1, y: BEAM_Y };
 
   const litCount = () => relics.reduce((n, r) => n + (r.lit ? 1 : 0), 0);
   const tideWard = () => litCount() + Math.floor(run.torches / 2);
@@ -74,7 +78,7 @@ export function createGame(random) {
     if (relic.lit || relic.drowned) return;
     relic.lit = true;
     relic.glow = 1;
-    run.score += SCORE.relic;
+    run.score += SCORE.relic * Math.max(1, beams.chain);
     refreshTide();
     sfxRelic();
     fx.burst(relic.x + 0.5, SUNLINE + 0.4, relic.z + 0.5, GOLD, 46, { speed: 3.4, life: 1.3, size: 4, up: 3, gravity: 3.5 });
@@ -87,6 +91,7 @@ export function createGame(random) {
   /** Re-trace every beam, then wake the relics the light now reaches. */
   function retrace() {
     beams = traceBeams(pieces, relics);
+    run.maxChain = Math.max(run.maxChain, beams.chain);
     for (const index of beams.lit) {
       const relic = relics[index];
       if (!relic.lit && !relic.drowned) ignite(index);
@@ -100,6 +105,7 @@ export function createGame(random) {
     if (won) {
       const bonus = SCORE.win + Math.max(0, TIDE_MAX - run.surgeCount) * 150;
       run.score += bonus;
+      run.blaze = 1;
       sfxWin();
       for (const relic of relics) {
         if (relic.lit) fx.burst(relic.x + 0.5, SUNLINE + 0.5, relic.z + 0.5, GOLD, 18, { speed: 2.2, life: 1.4, size: 3.6, gravity: 2 });
@@ -110,6 +116,9 @@ export function createGame(random) {
     run.end = {
       won,
       relics: litCount(),
+      chain: run.maxChain,
+      mirrors: run.mirrors,
+      tide: Math.max(1, Math.ceil(run.maxTide)),
       mined: run.mined,
       placed: run.placed,
       time: run.time,
@@ -218,7 +227,7 @@ export function createGame(random) {
       if (BLOCKS[id].ore) run.score += SCORE.ore;
       const top = world.topY(x, z);
       const palette = id === CRYSTAL ? ['#b8fbff', '#8ff5ff', '#e9ffff'] : id === PRISM_ORE ? ['#ffc8ec', '#ff8fd6', '#fff0fb'] : ['#a06c46', '#8a5a39', '#9aa3b5'];
-      fx.burst(x + 0.5, top + 0.15, z + 0.5, palette, 12, { speed: 1.7, life: 0.65, size: 3.4 });
+      fx.burst(x + 0.5, top + 0.15, z + 0.5, palette, 16, { speed: 2.1, life: 0.8, size: 3.6, gravity: 8, voxel: true });
       const gained = Object.entries(yieldNow).map(([name, n]) => `+${n} ${name}`).join('  ');
       say(`${blockLabel(id)}  ${gained}`, 1.6);
       sfxMine(id === CRYSTAL ? 'crystal' : id === PRISM_ORE ? 'prism' : 'stone');
@@ -244,7 +253,7 @@ export function createGame(random) {
       run.placed += 1;
       run.score += 6;
       say('Valley stone raised', 1.2);
-      fx.burst(x + 0.5, world.topY(x, z), z + 0.5, ['#9aa3b5', '#7b8496', '#c8cede'], 8, { speed: 1.3, life: 0.5 });
+      fx.burst(x + 0.5, world.topY(x, z), z + 0.5, ['#9aa3b5', '#7b8496', '#c8cede'], 10, { speed: 1.5, life: 0.6, voxel: true });
       sfxBuild();
       return;
     }
@@ -273,6 +282,7 @@ export function createGame(random) {
     }
     spend(tool.cost);
     pieces.set(itemKey, { kind: tool.kind, rot: tool.kind === 'mirror' ? run.mirrorRot : 0 });
+    if (tool.kind === 'mirror') run.mirrors += 1;
     run.placed += 1;
     run.score += tool.kind === 'mirror' ? SCORE.mirror : SCORE.prism;
     say(tool.kind === 'mirror' ? 'Mirror anchored to the sunline' : 'Prism splitter anchored — light divides', 1.8);
@@ -359,6 +369,7 @@ export function createGame(random) {
 
     run.tide += (run.tideTarget - run.tide) * Math.min(1, dt * 2.2);
     if (Math.abs(run.tideTarget - run.tide) < 0.003) run.tide = run.tideTarget;
+    run.maxTide = Math.max(run.maxTide, run.tide);
     drownCheck();
     if (run.tide >= TIDE_MAX - 0.01) finish(false);
   }
@@ -383,6 +394,10 @@ export function createGame(random) {
       mined: 0,
       placed: 0,
       torches: 0,
+      mirrors: 0,
+      maxChain: 0,
+      maxTide: 0,
+      blaze: 0,
       surgeCount: 0,
       nextSurge: TIDE_PERIOD,
       tide: 0,
@@ -414,7 +429,10 @@ export function createGame(random) {
 
   /** Staging hooks for the screenshot scenes: real world edits, no cost, no messages. */
   function placePiece(x, z, kind, rot = 0) {
+    const fresh = !pieces.has(key(x, z));
     pieces.set(key(x, z), { kind, rot });
+    if (fresh && kind === 'mirror') run.mirrors += 1;
+    run.placed += fresh ? 1 : 0;
     retrace();
   }
 

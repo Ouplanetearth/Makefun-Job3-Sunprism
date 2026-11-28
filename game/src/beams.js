@@ -33,6 +33,7 @@ export function traceBeams(pieces, relics) {
   const segments = [];
   const lit = new Set();
   let beams = 0;
+  let chain = 0;
 
   const relicAt = new Map();
   relics.forEach((relic, i) => relicAt.set(pieceKey(relic.x, relic.z), i));
@@ -47,6 +48,7 @@ export function traceBeams(pieces, relics) {
       ox: OBELISK.x + 0.5,
       oz: OBELISK.z + 0.5,
       bounces: 0,
+      links: 0,
     });
   }
 
@@ -55,20 +57,20 @@ export function traceBeams(pieces, relics) {
   while (queue.length > 0 && beams < MAX_RAYS) {
     const ray = queue.shift();
     beams += 1;
-    let { x, z, dir, ox, oz, bounces } = ray;
+    let { x, z, dir, ox, oz, bounces, links } = ray;
     let px = ox;
     let pz = oz;
     let alive = true;
 
     for (let step = 0; step < MAX_STEPS && alive; step += 1) {
       if (x < 0 || z < 0 || x >= WORLD.size || z >= WORLD.size) {
-        segments.push({ ax: ox, az: oz, bx: px, bz: pz, relic: false });
+        segments.push({ ax: ox, az: oz, bx: px, bz: pz, relic: false, depth: links });
         alive = false;
         break;
       }
       const stateKey = `${x},${z},${dir}`;
       if (visited.has(stateKey) || bounces > MAX_BOUNCES) {
-        segments.push({ ax: ox, az: oz, bx: px, bz: pz, relic: false });
+        segments.push({ ax: ox, az: oz, bx: px, bz: pz, relic: false, depth: links });
         alive = false;
         break;
       }
@@ -79,19 +81,23 @@ export function traceBeams(pieces, relics) {
 
       const relicIndex = relicAt.get(pieceKey(x, z));
       if (relicIndex !== undefined) {
-        segments.push({ ax: ox, az: oz, bx: cx, bz: cz, relic: true });
+        segments.push({ ax: ox, az: oz, bx: cx, bz: cz, relic: true, depth: links });
         lit.add(relicIndex);
+        chain = Math.max(chain, links + 1);
         alive = false;
         break;
       }
 
       const piece = pieces.get(pieceKey(x, z));
       if (piece !== undefined) {
-        segments.push({ ax: ox, az: oz, bx: cx, bz: cz, relic: false });
+        segments.push({ ax: ox, az: oz, bx: cx, bz: cz, relic: false, depth: links });
         if (piece.kind === 'prism') {
           for (const out of [(dir + 1) % 4, (dir + 3) % 4]) {
             const d = DIRS[out];
-            queue.push({ x: x + d.dx, z: z + d.dz, dir: out, ox: cx, oz: cz, bounces: bounces + 1 });
+            queue.push({
+              x: x + d.dx, z: z + d.dz, dir: out, ox: cx, oz: cz,
+              bounces: bounces + 1, links: links + 1,
+            });
           }
         } else {
           const out = MIRROR_TURN[piece.rot & 1][dir];
@@ -104,6 +110,7 @@ export function traceBeams(pieces, relics) {
           px = cx;
           pz = cz;
           bounces += 1;
+          links += 1;
           continue;
         }
         alive = false;
@@ -117,7 +124,7 @@ export function traceBeams(pieces, relics) {
     }
   }
 
-  return { segments, lit, beams, y: SUNLINE };
+  return { segments, lit, beams, chain: Math.max(1, chain), y: SUNLINE };
 }
 
 /** The mirror rotation a new or hovered mirror takes after pressing R. */

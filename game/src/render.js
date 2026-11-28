@@ -147,23 +147,34 @@ export function createRenderer(canvas) {
 
   // ---------------------------------------------------------------- sky
 
-  function drawSky() {
+  function drawSky(game) {
+    const blaze = game ? game.run.blaze ?? 0 : 0;
     const sky = ctx.createLinearGradient(0, 0, 0, H);
-    sky.addColorStop(0, '#08040f');
-    sky.addColorStop(0.42, '#1d1038');
-    sky.addColorStop(0.74, '#4a2350');
-    sky.addColorStop(1, '#a5523f');
+    sky.addColorStop(0, blaze > 0 ? '#1a0b24' : '#0b0518');
+    sky.addColorStop(0.3, blaze > 0 ? '#4a1d46' : '#2a1140');
+    sky.addColorStop(0.58, blaze > 0 ? '#9a4550' : '#6b2f4b');
+    sky.addColorStop(0.8, blaze > 0 ? '#e08a4f' : '#c86a45');
+    sky.addColorStop(1, blaze > 0 ? '#ffd08a' : '#f2a05c');
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, W, H);
 
     const sunX = W * 0.7;
-    const sunY = H * 0.33;
-    const halo = ctx.createRadialGradient(sunX, sunY, 8, sunX, sunY, 430);
-    halo.addColorStop(0, 'rgba(255, 214, 140, 0.42)');
-    halo.addColorStop(0.28, 'rgba(255, 150, 70, 0.17)');
+    const sunY = H * 0.3;
+    const halo = ctx.createRadialGradient(sunX, sunY, 8, sunX, sunY, 520);
+    halo.addColorStop(0, `rgba(255, 226, 158, ${0.56 + blaze * 0.2})`);
+    halo.addColorStop(0.24, `rgba(255, 158, 74, ${0.26 + blaze * 0.12})`);
+    halo.addColorStop(0.62, 'rgba(255, 120, 62, 0.1)');
     halo.addColorStop(1, 'rgba(255, 120, 60, 0)');
     ctx.fillStyle = halo;
     ctx.fillRect(0, 0, W, H);
+
+    // A warm haze sitting on the horizon, so the valley reads as lit from behind.
+    const haze = ctx.createLinearGradient(0, H * 0.46, 0, H * 0.82);
+    haze.addColorStop(0, 'rgba(255, 170, 96, 0)');
+    haze.addColorStop(0.65, `rgba(255, 176, 104, ${0.13 + blaze * 0.12})`);
+    haze.addColorStop(1, 'rgba(255, 140, 80, 0)');
+    ctx.fillStyle = haze;
+    ctx.fillRect(0, H * 0.46, W, H * 0.36);
 
     ctx.save();
     ctx.translate(sunX, sunY);
@@ -222,7 +233,15 @@ export function createRenderer(canvas) {
           const right = world.get(x + 1, y, z) === AIR;
           const left = world.get(x, y, z + 1) === AIR;
           if (!top && !right && !left) continue;
-          list.push({ kind: 'block', x, y, z, id, top, right, left, depth: (x + z) * 1000 + y });
+          // Ambient occlusion at each exposed top edge: a taller neighbouring column casts a
+          // crisp corner shadow inward, which is what makes the voxel silhouette read as solid.
+          const ao = top ? [
+            world.topY(x, z - 1) > y + 1 ? 1 : 0,
+            world.topY(x + 1, z) > y + 1 ? 1 : 0,
+            world.topY(x, z + 1) > y + 1 ? 1 : 0,
+            world.topY(x - 1, z) > y + 1 ? 1 : 0,
+          ] : null;
+          list.push({ kind: 'block', x, y, z, id, top, right, left, ao, depth: (x + z) * 1000 + y });
           if ((id === CRYSTAL || id === PRISM_ORE) && top) glows.push({ x, y, z, id });
         }
       }
@@ -265,8 +284,40 @@ export function createRenderer(canvas) {
       ctx.lineTo(cx - HW, cy + HH);
       ctx.closePath();
       ctx.fill();
-      ctx.strokeStyle = 'rgba(10, 6, 22, 0.1)';
+
+      // Crisp corner ambient occlusion, two soft bands per shaded edge.
+      if (b.ao) {
+        const corners = [[cx, cy], [cx + HW, cy + HH], [cx, cy + HH * 2], [cx - HW, cy + HH]];
+        for (let side = 0; side < 4; side += 1) {
+          if (!b.ao[side]) continue;
+          const a = corners[side];
+          const c = corners[(side + 1) % 4];
+          for (const [inset, alpha] of [[0.3, 0.075], [0.14, 0.16]]) {
+            const ax = a[0] + (cx - a[0]) * inset;
+            const ay = a[1] + (cy + HH - a[1]) * inset;
+            const bx = c[0] + (cx - c[0]) * inset;
+            const by = c[1] + (cy + HH - c[1]) * inset;
+            ctx.fillStyle = `rgba(7, 4, 18, ${alpha})`;
+            ctx.beginPath();
+            ctx.moveTo(a[0], a[1]);
+            ctx.lineTo(c[0], c[1]);
+            ctx.lineTo(bx, by);
+            ctx.lineTo(ax, ay);
+            ctx.closePath();
+            ctx.fill();
+          }
+        }
+      }
+
+      ctx.strokeStyle = 'rgba(10, 6, 22, 0.12)';
       ctx.lineWidth = 1;
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(255, 244, 214, 0.07)';
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.lineTo(cx - HW, cy + HH);
+      ctx.moveTo(cx, cy);
+      ctx.lineTo(cx + HW, cy + HH);
       ctx.stroke();
     }
     if (b.right) {
@@ -444,39 +495,70 @@ export function createRenderer(canvas) {
     for (let i = 1; i < corners.length; i += 1) ctx.lineTo(corners[i].x, corners[i].y);
     ctx.closePath();
     const grad = ctx.createLinearGradient(0, corners[0].y, 0, corners[2].y);
-    grad.addColorStop(0, 'rgba(63, 34, 112, 0.88)');
-    grad.addColorStop(0.4, 'rgba(22, 11, 48, 0.92)');
-    grad.addColorStop(1, 'rgba(7, 3, 16, 0.95)');
+    grad.addColorStop(0, 'rgba(86, 54, 156, 0.82)');
+    grad.addColorStop(0.36, 'rgba(39, 23, 88, 0.9)');
+    grad.addColorStop(1, 'rgba(11, 6, 28, 0.94)');
     ctx.fillStyle = grad;
     ctx.fill();
 
     ctx.clip();
-    // Wavy violet caustics drifting across the tide.
-    for (let i = 0; i < 12; i += 1) {
-      const z = i * 3.4;
-      ctx.strokeStyle = i % 2 === 0 ? 'rgba(143, 123, 255, 0.22)' : 'rgba(196, 160, 255, 0.12)';
+    // A violet sheen right under the surface so the surge reads as liquid, not a black curtain.
+    const sheen = ctx.createLinearGradient(0, corners[0].y, 0, corners[0].y + 150);
+    sheen.addColorStop(0, 'rgba(176, 140, 255, 0.2)');
+    sheen.addColorStop(1, 'rgba(120, 90, 220, 0)');
+    ctx.fillStyle = sheen;
+    ctx.fillRect(0, corners[0].y, W, 160);
+    // Wavy violet caustics drifting across the tide, in travelling pairs of crests.
+    for (let i = 0; i < 15; i += 1) {
+      const z = i * 2.8;
+      ctx.strokeStyle = i % 2 === 0 ? 'rgba(143, 123, 255, 0.32)' : 'rgba(196, 160, 255, 0.18)';
       ctx.lineWidth = i % 2 === 0 ? 2 : 1.4;
       ctx.beginPath();
-      for (let s = 0; s <= 20; s += 1) {
-        const x = s * 2;
+      for (let s = 0; s <= 24; s += 1) {
+        const x = s * 1.7;
         const p = project(x, level, z + Math.sin(x * 0.55 + age * 1.1 + i) * 0.9);
         if (s === 0) ctx.moveTo(p.x, p.y);
         else ctx.lineTo(p.x, p.y);
       }
       ctx.stroke();
     }
+
+    // Shimmering ripples: little elliptical crests that grow, fade and slide with the surge.
+    for (let i = 0; i < 34; i += 1) {
+      const cycle = (age * 0.28 + i * 0.137) % 1;
+      const wx = ((i * 5.9 + cycle * 6) % SIZE + SIZE) % SIZE;
+      const wz = ((i * 9.7 + Math.sin(age * 0.6 + i) * 2.4) % SIZE + SIZE) % SIZE;
+      const p = project(wx, level, wz);
+      const fade = Math.sin(cycle * Math.PI);
+      ctx.strokeStyle = `rgba(205, 186, 255, ${0.4 * fade})`;
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.ellipse(p.x, p.y, 5 + cycle * 16, (5 + cycle * 16) * 0.42, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
     // Foam glints and slow violet lights on the surface.
-    for (let i = 0; i < 30; i += 1) {
+    for (let i = 0; i < 44; i += 1) {
       const wx = (i * 7.3 + age * 1.5) % SIZE;
       const wz = (i * 11.7 + Math.sin(age * 0.5 + i) * 3 + SIZE) % SIZE;
       const p = project(wx, level, wz);
-      drawGlow(ctx, p.x, p.y, i % 3 === 0 ? 24 : 14, i % 3 === 0 ? '#b48bff' : '#6f5fd8', 0.22);
-      ctx.fillStyle = 'rgba(220, 200, 255, 0.28)';
+      const shimmer = 0.5 + 0.5 * Math.sin(age * 3 + i * 1.7);
+      drawGlow(ctx, p.x, p.y, i % 3 === 0 ? 26 : 14, i % 3 === 0 ? '#b48bff' : '#6f5fd8', 0.14 + shimmer * 0.16);
+      ctx.fillStyle = `rgba(226, 210, 255, ${0.2 + shimmer * 0.4})`;
       ctx.fillRect(p.x, p.y, 2, 2);
+      if (i % 5 === 0) {
+        ctx.strokeStyle = `rgba(240, 228, 255, ${0.22 * shimmer})`;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.ellipse(p.x, p.y, 9, 3.4, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
     }
     ctx.restore();
 
     // The waterline: the rim of the valley where the dark tide meets the last dry stone.
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
     ctx.strokeStyle = 'rgba(180, 139, 255, 0.55)';
     ctx.lineWidth = 2;
     ctx.beginPath();
@@ -484,6 +566,14 @@ export function createRenderer(canvas) {
     ctx.lineTo(corners[2].x, corners[2].y);
     ctx.lineTo(corners[1].x, corners[1].y);
     ctx.stroke();
+    ctx.strokeStyle = 'rgba(226, 210, 255, 0.32)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(corners[3].x, corners[3].y - 3);
+    ctx.lineTo(corners[2].x, corners[2].y - 3);
+    ctx.lineTo(corners[1].x, corners[1].y - 3);
+    ctx.stroke();
+    ctx.restore();
   }
 
   // ---------------------------------------------------------------- relics above the water
@@ -513,6 +603,47 @@ export function createRenderer(canvas) {
     }
 
     drawGlow(ctx, center.x, center.y + 6, lit ? 96 : 58, color, glowAlpha);
+
+    // A lit relic wears a pulsing crystalline halo: two counter-rotating diamond rings and a
+    // slow orbit of tiny gold shards, so it reads as a live source of light rather than a prop.
+    if (lit) {
+      const pulse = 0.5 + 0.5 * Math.sin(age * 2.3 + relic.x * 0.7 + relic.z);
+      ctx.save();
+      ctx.translate(center.x, center.y + 4);
+      ctx.globalCompositeOperation = 'lighter';
+      for (let ring = 0; ring < 2; ring += 1) {
+        const spin = age * (ring === 0 ? 0.7 : -0.5) + ring * 0.6;
+        const radius = (ring === 0 ? 30 : 45) + pulse * 4;
+        ctx.strokeStyle = ring === 0 ? 'rgba(255, 233, 168, 0.75)' : 'rgba(255, 202, 99, 0.42)';
+        ctx.lineWidth = ring === 0 ? 1.8 : 1.2;
+        ctx.beginPath();
+        for (let i = 0; i < 4; i += 1) {
+          const a = spin + (i / 4) * Math.PI * 2;
+          const x = Math.cos(a) * radius;
+          const y = Math.sin(a) * radius * 0.42;
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.closePath();
+        ctx.stroke();
+      }
+      for (let i = 0; i < 6; i += 1) {
+        const a = age * 1.15 + (i / 6) * Math.PI * 2;
+        const radius = 38 + Math.sin(age * 2 + i) * 5;
+        const x = Math.cos(a) * radius;
+        const y = Math.sin(a) * radius * 0.44;
+        const size = 2.4 + pulse * 1.4;
+        ctx.fillStyle = '#fff3c2';
+        ctx.beginPath();
+        ctx.moveTo(x, y - size);
+        ctx.lineTo(x + size * 0.7, y);
+        ctx.lineTo(x, y + size);
+        ctx.lineTo(x - size * 0.7, y);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
+    }
 
     const apex = project(cx, SUNLINE + 2.05, cz);
     const nadir = project(cx, SUNLINE - 0.05, cz);
@@ -673,12 +804,48 @@ export function createRenderer(canvas) {
     ctx.globalAlpha = 1;
   }
 
+  /** A splitting prism throws four short amber rays, so the branch point itself is visible. */
+  function drawSplitFlare(x, z) {
+    const cx = x + 0.5;
+    const cz = z + 0.5;
+    const center = project(cx, BEAM_Y, cz);
+    const pulse = 0.5 + 0.5 * Math.sin(age * 4 + x * 0.9 + z);
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.lineCap = 'round';
+    drawGlow(ctx, center.x, center.y, 38 + pulse * 10, '#ffca63', 0.36 + pulse * 0.18);
+    for (let dir = 0; dir < 4; dir += 1) {
+      const dx = dir === 1 ? 1 : dir === 3 ? -1 : 0;
+      const dz = dir === 2 ? 1 : dir === 0 ? -1 : 0;
+      const a = project(cx + dx * 0.12, BEAM_Y, cz + dz * 0.12);
+      const b = project(cx + dx * 0.78, BEAM_Y, cz + dz * 0.78);
+      ctx.strokeStyle = dir % 2 === 0 ? 'rgba(255, 214, 128, 0.5)' : 'rgba(255, 166, 76, 0.5)';
+      ctx.lineWidth = 4.5;
+      ctx.beginPath();
+      ctx.moveTo(a.x, a.y);
+      ctx.lineTo(b.x, b.y);
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(255, 250, 226, 0.9)';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(a.x, a.y);
+      ctx.lineTo(b.x, b.y);
+      ctx.stroke();
+      drawGlow(ctx, b.x, b.y, 10 + pulse * 4, '#ffe9a8', 0.6);
+    }
+    ctx.restore();
+  }
+
   function drawPieces(game) {
     for (const [key, piece] of game.pieces) {
       const [x, z] = key.split(',').map(Number);
       drawTether(x, z, game);
-      if (piece.kind === 'mirror') drawMirror(x, z, piece.rot);
-      else drawPrism(x, z);
+      if (piece.kind === 'mirror') {
+        drawMirror(x, z, piece.rot);
+      } else {
+        drawPrism(x, z);
+        drawSplitFlare(x, z);
+      }
     }
     for (const torch of game.torches.values()) {
       const ground = game.world.topY(torch.x, torch.z);
@@ -701,44 +868,83 @@ export function createRenderer(canvas) {
 
   // ---------------------------------------------------------------- beams
 
+  // Every split deepens the amber: the obelisk's own rays are white-gold, a prism's branches
+  // progressively more orange, so a fan of light visibly shows where it divided.
+  const BEAM_TINTS = [
+    { core: '#fff6dc', mid: 'rgba(255, 210, 120, 0.62)', halo: 'rgba(255, 168, 66, 0.2)' },
+    { core: '#ffe6b0', mid: 'rgba(255, 186, 86, 0.58)', halo: 'rgba(255, 144, 46, 0.19)' },
+    { core: '#ffd894', mid: 'rgba(255, 158, 64, 0.54)', halo: 'rgba(248, 120, 38, 0.17)' },
+    { core: '#ffc57c', mid: 'rgba(247, 134, 52, 0.5)', halo: 'rgba(232, 98, 34, 0.16)' },
+  ];
+  const tintFor = (depth) => BEAM_TINTS[Math.min(BEAM_TINTS.length - 1, Math.max(0, depth | 0))];
+
   function drawBeams(game) {
     const beams = game.beams();
     if (beams.segments.length === 0) return;
     const paths = beams.segments.map((s) => {
       const a = project(s.ax, BEAM_Y, s.az);
       const b = project(s.bx, BEAM_Y, s.bz);
-      return { a, b, relic: s.relic };
+      return { a, b, relic: s.relic, depth: s.depth ?? 0 };
     });
 
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     ctx.lineCap = 'round';
-    for (const layer of [
-      { width: 22, color: 'rgba(255, 150, 50, 0.1)' },
-      { width: 10, color: 'rgba(255, 186, 74, 0.28)' },
-      { width: 3, color: 'rgba(255, 243, 202, 0.94)' },
-    ]) {
-      ctx.strokeStyle = layer.color;
-      ctx.lineWidth = layer.width;
-      ctx.beginPath();
-      for (const p of paths) {
-        ctx.moveTo(p.a.x, p.a.y);
-        ctx.lineTo(p.b.x, p.b.y);
+
+    // Volumetric bloom: a wide, soft aura under each branch, then a tight incandescent core.
+    for (let depth = 0; depth < BEAM_TINTS.length; depth += 1) {
+      const group = paths.filter((p) => Math.min(p.depth, BEAM_TINTS.length - 1) === depth);
+      if (group.length === 0) continue;
+      const tint = BEAM_TINTS[depth];
+      const pulse = 0.86 + 0.14 * Math.sin(age * 2.4 + depth * 1.7);
+      for (const layer of [
+        { width: 34, color: tint.halo, alpha: 0.9 },
+        { width: 16, color: tint.mid, alpha: pulse },
+        { width: 4.5, color: tint.core, alpha: 1 },
+        { width: 1.8, color: '#fffdf2', alpha: 1 },
+      ]) {
+        ctx.globalAlpha = layer.alpha;
+        ctx.strokeStyle = layer.color;
+        ctx.lineWidth = layer.width;
+        ctx.beginPath();
+        for (const p of group) {
+          ctx.moveTo(p.a.x, p.a.y);
+          ctx.lineTo(p.b.x, p.b.y);
+        }
+        ctx.stroke();
       }
-      ctx.stroke();
     }
+    ctx.globalAlpha = 1;
 
     for (let i = 0; i < paths.length; i += 1) {
       const p = paths[i];
-      const len = Math.hypot(p.b.x - p.a.x, p.b.y - p.a.y);
+      const dx = p.b.x - p.a.x;
+      const dy = p.b.y - p.a.y;
+      const len = Math.hypot(dx, dy);
       if (len < 8) continue;
-      for (let k = 0; k < 2; k += 1) {
-        const t = ((age * 0.5 + i * 0.23 + k * 0.5) % 1);
-        const x = p.a.x + (p.b.x - p.a.x) * t;
-        const y = p.a.y + (p.b.y - p.a.y) * t;
-        drawGlow(ctx, x, y, 9, '#fff3c2', 0.75);
+
+      // Golden dust motes hanging in the volume of every sunbeam, drifting along it.
+      const count = Math.min(7, 1 + Math.floor(len / 34));
+      for (let k = 0; k < count; k += 1) {
+        const t = (age * 0.09 + k / count + i * 0.19) % 1;
+        const nx = -dy / len;
+        const ny = dx / len;
+        const drift = Math.sin(age * 1.5 + i * 1.3 + k * 2.1) * (8 + (k % 3) * 3);
+        const x = p.a.x + dx * t + nx * drift;
+        const y = p.a.y + dy * t + ny * drift;
+        const glow = 0.4 + 0.45 * (0.5 + 0.5 * Math.sin(age * 2.2 + k * 1.9));
+        drawGlow(ctx, x, y, 4 + (k % 3) * 2, k % 3 === 0 ? '#fff3c2' : '#ffca63', glow * 0.7);
+        ctx.fillStyle = `rgba(255, 246, 214, ${0.55 * glow})`;
+        ctx.fillRect(x - 0.8, y - 0.8, 1.6, 1.6);
       }
-      if (p.relic) drawGlow(ctx, p.b.x, p.b.y, 46, '#ffca63', 0.7);
+
+      // A hot travelling spark keeps the light feeling alive.
+      const t = (age * 0.5 + i * 0.23) % 1;
+      drawGlow(ctx, p.a.x + dx * t, p.a.y + dy * t, 9, '#fff3c2', 0.8);
+      if (p.relic) {
+        drawGlow(ctx, p.b.x, p.b.y, 54 + 8 * Math.sin(age * 3 + i), '#ffca63', 0.72);
+        drawGlow(ctx, p.b.x, p.b.y, 18, '#fff6dc', 0.95);
+      }
     }
     ctx.restore();
   }
@@ -922,10 +1128,19 @@ export function createRenderer(canvas) {
     cam.y += (targetY - cam.y) * k;
   }
 
-  function vignette() {
+  function vignette(game) {
+    const blaze = game ? game.run.blaze ?? 0 : 0;
+    if (blaze > 0) {
+      const warm = ctx.createRadialGradient(W * 0.66, H * 0.34, 40, W * 0.66, H * 0.34, W * 0.85);
+      warm.addColorStop(0, `rgba(255, 218, 140, ${0.24 * blaze})`);
+      warm.addColorStop(0.55, `rgba(255, 160, 80, ${0.12 * blaze})`);
+      warm.addColorStop(1, 'rgba(255, 140, 70, 0)');
+      ctx.fillStyle = warm;
+      ctx.fillRect(0, 0, W, H);
+    }
     const grad = ctx.createRadialGradient(W * 0.5, H * 0.46, H * 0.3, W * 0.5, H * 0.46, H * 0.92);
     grad.addColorStop(0, 'rgba(6, 3, 14, 0)');
-    grad.addColorStop(1, 'rgba(6, 3, 14, 0.62)');
+    grad.addColorStop(1, `rgba(6, 3, 14, ${0.62 - blaze * 0.34})`);
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, W, H);
   }
@@ -933,7 +1148,7 @@ export function createRenderer(canvas) {
   function draw(game, dt = 1 / 60) {
     age += dt;
     updateCamera(game, dt);
-    drawSky();
+    drawSky(game);
 
     const built = buildList(game.world, game.relics);
     const water = game.run.tide;
@@ -976,7 +1191,7 @@ export function createRenderer(canvas) {
     drawHover(game);
     game.fx.draw(ctx, project);
 
-    vignette();
+    vignette(game);
   }
 
   /** The valley column under a point of the stage, front-most first. */

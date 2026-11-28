@@ -6,6 +6,8 @@
 
 **Sunprism Valley** is a voxel sandbox with a light-bending twist. A Sky Obelisk pours golden sunbeams across the high sunline; you dig crystal and prism-ore out of the valley, raise and rotate mirrors, and split the light with prisms until every beam reaches one of six Sun Relics. All the while the shadow-tide climbs from the valley floor every 15 seconds, drowning low ground and any relic it reaches. Wake all six relics before the dark swallows the valley.
 
+The v2 update sharpens the valley: crisp voxel corner ambient occlusion, a warmer sunset sky, volumetric golden bloom and drifting dust motes along every beam, pulsing crystalline halos on lit relics, and shimmering indigo ripples on the rising tide. Digging now throws tumbling voxel debris, prisms visibly fan their rays into golden and amber branches, and the HUD adds a live valley mini-map, a CHAIN multiplier badge and a surge warning bar alongside the victory breakdown.
+
 The game is plain static files in `game/` (canvas and ES modules, no library, no network requests) and plays offline in a desktop browser.
 
 ## Run it
@@ -29,4 +31,6 @@ This copies `game/` and `screenshots/` to `/output` (or `MAKEFUN_OUTPUT_DIR`) an
 - Beams travel along the sunline one block above the ground. A mirror turns a beam 90 degrees; a prism splits it in two.
 - Digging crystal yields mirror material, prism-ore yields splitters, and stone builds back what you remove.
 - A relic that a beam touches stays lit forever. The shadow-tide rises with each surge, and if it reaches the sunline the run is over.
+- Each mirror and prism a beam passes through lengthens its chain; the live CHAIN badge and the relic payout both grow with the deepest chain you have lit.
+- The valley mini-map marks the Sky Obelisk, all six relics (gold when lit, slate when not), every mirror and prism, and you.
 - Score comes from relics lit, ore mined, and light pieces placed, with a bonus for finishing the valley.
