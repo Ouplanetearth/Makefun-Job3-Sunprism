@@ -1,6 +1,6 @@
-// Input: keyboard movement and hotbar keys, mouse position in the stage's logical coordinates, and a
-// small queue of clicks. One click is one action; holding the button repeats a dig or place a few
-// times a second so a shaft is quick to cut.
+// Input: keyboard movement, hotbar digits, the light-rotation keys and mouse position in the
+// stage's logical coordinates. Clicks are queued; holding the button repeats a dig or place a few
+// times a second. Q and E nudge the sun arc, which main hands to the rules.
 import { VIEW } from './config.js';
 
 const MOVE_KEYS = {
@@ -19,6 +19,7 @@ export function createInput(canvas, stage) {
   let clicks = [];
   let slots = [];
   let rotations = 0;
+  let sun = 0;
   let lastRepeat = 0;
 
   function toStage(event) {
@@ -40,6 +41,14 @@ export function createInput(canvas, stage) {
     }
     if (event.code === 'KeyR') {
       rotations += 1;
+      event.preventDefault();
+    }
+    if (event.code === 'KeyQ') {
+      sun -= 1;
+      event.preventDefault();
+    }
+    if (event.code === 'KeyE') {
+      sun += 1;
       event.preventDefault();
     }
   });
@@ -68,7 +77,7 @@ export function createInput(canvas, stage) {
   canvas.addEventListener('contextmenu', (event) => event.preventDefault());
   stage.addEventListener('mouseleave', () => { down = false; });
 
-  /** Screen-relative walk direction: W goes up the valley, D goes right, in isometric screen space. */
+  /** Screen-relative walk direction: W goes up the valley, D goes right in isometric space. */
   function move() {
     let x = 0;
     let z = 0;
@@ -81,7 +90,6 @@ export function createInput(canvas, stage) {
     return { x: x / len, z: z / len };
   }
 
-  /** Clicks queued this frame, plus a repeat while the button is held. */
   function takeClicks(now = 0) {
     if (down && now - lastRepeat > 170) {
       clicks.push({ x: mouse.x, y: mouse.y });
@@ -104,5 +112,12 @@ export function createInput(canvas, stage) {
     return out;
   }
 
-  return { mouse, takeClicks, takeSlots, takeRotation, move, isDown: () => down };
+  /** Q / E presses since the last frame: -1, 0 or +1 (or more with fast repeat). */
+  function takeSun() {
+    const out = Math.max(-1, Math.min(1, sun));
+    sun = 0;
+    return out;
+  }
+
+  return { mouse, takeClicks, takeSlots, takeRotation, takeSun, move, isDown: () => down };
 }

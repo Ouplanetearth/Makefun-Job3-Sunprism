@@ -1,13 +1,13 @@
 // The sun-walker. Movement is screen-relative, one block of step-up is free, taller walls stop it,
 // and its feet ease to the top of whatever column it stands on so walking over voxel hills is smooth.
-import { OBELISK, RELICS, SPEED } from './config.js';
+import { SHRINES, SPEED, SUNSPIRE } from './config.js';
 
 const RADIUS = 0.34;
 
 export function createPlayer(world) {
   const state = {
-    x: OBELISK.x + 0.5,
-    z: OBELISK.z + 6.5,
+    x: SUNSPIRE.x + 0.5,
+    z: SUNSPIRE.z + 6.5,
     y: 6,
     facing: { x: 0, z: -1 },
     moving: false,
@@ -26,10 +26,10 @@ export function createPlayer(world) {
     const cx = Math.floor(x);
     const cz = Math.floor(z);
     if (world.blockedAt(cx, cz)) return true;
-    for (const relic of RELICS) {
-      if (Math.hypot(relic.x + 0.5 - x, relic.z + 0.5 - z) < 0.85) return true;
+    for (const shrine of SHRINES) {
+      if (Math.hypot(shrine.x + 0.5 - x, shrine.z + 0.5 - z) < 0.85) return true;
     }
-    if (Math.hypot(OBELISK.x + 0.5 - x, OBELISK.z + 0.5 - z) < 1.5) return true;
+    if (Math.hypot(SUNSPIRE.x + 0.5 - x, SUNSPIRE.z + 0.5 - z) < 1.5) return true;
     return false;
   }
 
@@ -46,7 +46,7 @@ export function createPlayer(world) {
     return true;
   }
 
-  function spawn(x = OBELISK.x + 0.5, z = OBELISK.z + 6.5) {
+  function spawn(x = SUNSPIRE.x + 0.5, z = SUNSPIRE.z + 6.5) {
     state.x = x;
     state.z = z;
     state.y = groundUnder(x, z);

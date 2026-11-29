@@ -1,6 +1,7 @@
 // Boot and the one loop. The URL chooses the valley seed and, for screenshots, one of four staged
-// scenes (?scene=1..4) that paint real game state and set window.__shotReady. Otherwise the title
-// card waits for Start, and the loop feeds input into the rules and the renderer.
+// scenes (?scene=1..4) that build real game state and set window.__shotReady. Otherwise the title
+// card waits for Start; the loop feeds input (including the live sun arc) into the rules and the
+// renderer.
 import { SEED, VIEW } from './config.js';
 import { createRandom } from './random.js';
 import { createGame, MODE_LOST, MODE_PLAY, MODE_TITLE, MODE_WON } from './game.js';
@@ -36,7 +37,7 @@ if (scene !== null) {
   runGame();
 }
 
-/** ?scene=N: stage the state, paint it twice, and tell the screenshot hook it is ready. */
+/** ?scene=N: stage the state, paint it a few times, and tell the screenshot hook it is ready. */
 function runScene(n) {
   const mode = stageScene(n, game);
   ui.update(game);
@@ -81,6 +82,11 @@ function runGame() {
       sfxSelect();
     }
   });
+  ui.on('onSun', (value) => {
+    unlockAudio();
+    game.setSun(value);
+    ui.update(game);
+  });
 
   window.addEventListener('keydown', (event) => {
     if (event.code === 'Enter' || event.code === 'NumpadEnter') {
@@ -98,14 +104,14 @@ function runGame() {
 
     const playing = game.mode() === MODE_PLAY;
     const hover = playing ? renderer.pick(game.world, input.mouse.x, input.mouse.y) : null;
-    // A click arrives as a stage pixel; be the one to translate it into the valley column under it.
     const clicks = input.takeClicks(now)
       .map((click) => renderer.pick(game.world, click.x, click.y))
       .filter(Boolean);
     const slots = input.takeSlots();
     const rotate = input.takeRotation();
+    const sun = input.takeSun();
 
-    game.step(dt, { move: input.move(), clicks, slots, rotate, hover });
+    game.step(dt, { move: input.move(), clicks, slots, rotate, sun, hover });
     ui.update(game);
 
     if (!endShown && (game.mode() === MODE_WON || game.mode() === MODE_LOST)) {

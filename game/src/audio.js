@@ -101,6 +101,19 @@ export function sfxTorch() {
   noise({ dur: 0.35, gain: 0.05, cutoff: 2600 });
 }
 
+/** A converger reforging R + G + B: a bright crystal chime that opens like a chord. */
+export function sfxCharged() {
+  arp([523, 659, 784, 1047, 1319], 0.06, 'sine', 0.18);
+  tone({ freq: 2637, type: 'triangle', dur: 0.9, gain: 0.08, delay: 0.18 });
+  noise({ dur: 0.6, gain: 0.05, cutoff: 6000, delay: 0.04 });
+}
+
+/** The soft bell that rings when the sun arc moves. */
+export function sfxSun() {
+  tone({ freq: 784, type: 'sine', dur: 0.28, gain: 0.07 });
+  tone({ freq: 1175, type: 'sine', dur: 0.5, gain: 0.05, delay: 0.06 });
+}
+
 export function sfxSurge() {
   tone({ freq: 62, to: 34, type: 'sawtooth', dur: 1.4, gain: 0.16 });
   tone({ freq: 46, to: 28, type: 'sine', dur: 1.7, gain: 0.2, delay: 0.1 });

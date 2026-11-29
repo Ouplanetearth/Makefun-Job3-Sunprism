@@ -1,37 +1,23 @@
-// The four staged scenes behind ?scene=1..4. Each one builds the real run state — the same world,
-// the same piece placement and the same beam tracer — then stops, so the screenshot is a real frame
-// of the game rather than a drawing. 1: title over a living valley. 2: digging and placing mirrors.
-// 3: multi-beam refraction over a high tide. 4: the victory summary.
+// The four staged scenes behind ?scene=1..4. Each builds real run state — the same generated valley,
+// the same piece placement, the same beam tracer and charge rules — then stops, so a screenshot is a
+// real frame of the game. 1: title over a golden-hour split. 2: dawn gameplay through a ruin gate.
+// 3: sunset convergence on the pool shrine. 4: the Valley Awakened finale.
 import { digYield } from './world.js';
 import { MODE_PLAY, MODE_TITLE, MODE_WON } from './game.js';
 
 const GOLD = ['#ffe9a8', '#ffca63', '#ff9d3d', '#fff6dc'];
+const SPECTRUM = ['#ff5470', '#4ee08a', '#5aa8ff', '#ffe9a8'];
 
-/** The intended chain: two prisms split the four obelisk beams, mirrors turn the branches into relics. */
-const SOLUTION = [
-  [17, 20, 'prism', 0],
-  [24, 20, 'prism', 0],
-  [17, 24, 'mirror', 1],
-  [20, 16, 'mirror', 1],
-  [20, 27, 'mirror', 0],
+/** The three-ray convergence that charges a converger and fires gold down the Sapphire Shrine. */
+const SUNSET_OPTICS = [
+  [30, 22, 'prism', 0],
+  [33, 22, 'mirror', 1],
+  [33, 26, 'mirror', 0],
+  [27, 22, 'mirror', 0],
+  [27, 26, 'mirror', 1],
+  [30, 26, 'converger', 0],
 ];
 
-/** A longer detour from the west prism's south branch, still ending at the Amber Crown. */
-const BRANCH_CHAIN = [
-  [21, 24, 'mirror', 0],
-  [21, 22, 'mirror', 0],
-  [26, 22, 'mirror', 1],
-];
-
-/** The route that finally wakes Last Light: north, east, north, west, north. */
-const LASTLIGHT_CHAIN = [
-  [24, 14, 'mirror', 0],
-  [27, 14, 'mirror', 0],
-  [27, 11, 'mirror', 1],
-  [24, 11, 'mirror', 1],
-];
-
-/** Dig a column for the staging, with the same resources and score a real click would give. */
 function dig(game, x, z) {
   const id = game.world.digTop(x, z);
   if (!id) return;
@@ -52,125 +38,145 @@ function placeAll(game, list) {
 }
 
 /**
- * Stage scene `n` (1..4) on `game`, returning the HUD/overlay mode main should show. Any other value
- * stages the title.
+ * Stage scene `n` (1..4) on `game`, returning the HUD/overlay mode main should show. Any other
+ * value stages the title.
  */
 export function stageScene(n, game) {
   game.reset();
   const { run } = game;
 
   if (n === 1 || n === undefined) {
-    placeAll(game, SOLUTION);
-    placeAll(game, BRANCH_CHAIN);
-    // The title diorama shows the finished valley, so a full retrace finishes the run; pin it back
-    // to the attract screen without the victory card or its bonus.
+    // Golden Hour: the light sweeps east and three splitters fan white beams into RGB over the
+    // sandstone cliffs, the sunspire plaza and the crystal pools.
+    game.setSun(2);
+    placeAll(game, [
+      [24, 10, 'prism', 0],
+      [26, 20, 'prism', 0],
+      [26, 30, 'prism', 0],
+      [26, 14, 'mirror', 1],
+      [24, 18, 'mirror', 1],
+    ]);
     run.mode = MODE_TITLE;
     run.end = null;
-    run.blaze = 0.25;
+    run.blaze = 0.18;
     run.score = 0;
-    game.setSurge(6);
-    run.tide = 1.1;
-    stand(game, 15.5, 25.5);
-    run.hover = { x: 17, z: 23 };
-    run.selected = 2;
-    run.anim = 12;
+    game.setSurge(2);
+    run.tide = 0.7;
+    run.tideTarget = 0.7;
+    run.nextSurge = 17.4;
+    stand(game, 25, 24);
+    run.selected = 4;
+    run.hover = { x: 29, z: 24 };
+    run.anim = 16;
     game.fx.clear();
+    for (const relic of game.shrines) {
+      if (relic.lit) game.fx.burst(relic.x + 0.5, 10.6, relic.z + 0.5, GOLD, 6, { speed: 1.2, life: 1.6, size: 3, gravity: 1.2 });
+    }
     return MODE_TITLE;
   }
 
   run.mode = MODE_PLAY;
 
   if (n === 2) {
-    stand(game, 13.8, 22.6);
-    dig(game, 14, 23);
-    dig(game, 14, 23);
-    dig(game, 15, 23);
-    dig(game, 15, 24);
-    dig(game, 15, 24);
-    dig(game, 14, 24);
-    dig(game, 13, 23);
-    placeAll(game, [[17, 20, 'prism', 0], [17, 24, 'mirror', 1]]);
-    game.placePiece(21, 25, 'mirror', 0);
-    game.torches.set('12,22', { x: 12, z: 22 });
-    run.torches = 1;
-    game.retrace();
+    // Dawn: white light crosses under the obsidian gate and is split beside it; mirrors throw the
+    // three colours out across the ruins and the pools. The walker has just carved a step down.
+    game.setSun(0);
+    placeAll(game, [
+      [11, 20, 'prism', 0],
+      [11, 24, 'mirror', 1],
+      [11, 16, 'mirror', 0],
+      [7, 20, 'mirror', 0],
+    ]);
+    stand(game, 17, 24);
+    dig(game, 18, 25);
+    dig(game, 18, 25);
+    dig(game, 19, 26);
+    dig(game, 18, 26);
+    dig(game, 16, 23);
+    run.selected = 3;
+    run.hover = { x: 12, z: 20 };
+    run.score = 1640;
+    run.mined = 13;
+    run.placed = 4;
+    run.mirrors = 3;
+    run.maxChain = Math.max(3, run.maxChain);
+    run.inventory.crystal = 3;
+    run.inventory.prism = 1;
     game.setSurge(3);
-    run.tide = 1;
-    run.nextSurge = 7.4;
-    run.selected = 2;
-    run.mirrorRot = 0;
-    run.hover = { x: 16, z: 23 };
-    run.score = 1180;
-    run.mined = 11;
-    run.placed = 3;
-    run.mirrors = 2;
-    run.maxChain = Math.max(run.maxChain, 2);
-    run.inventory.crystal = 2;
-    run.toast = { text: 'Mirror anchored to the sunline', life: 2.5 };
+    run.tide = 1.2;
+    run.tideTarget = 1.2;
+    run.nextSurge = 12.6;
+    run.toast = { text: 'Prism splitter anchored — light divides', life: 2.6 };
     game.fx.texts.length = 0;
-    game.fx.burst(17.5, game.world.topY(17, 24) + 0.2, 24.5, ['#8ff5ff', '#fff6dc'], 10, { speed: 1.4, life: 0.9 });
-    // Fresh spoil from the cut, still tumbling: the valley is being worked while the shot is taken.
-    for (const [dx, dy, dz] of [[14, 0.3, 23], [15, 0.6, 23], [14, 1.1, 24], [13, 0.4, 23]]) {
-      game.fx.burst(dx + 0.5, game.world.topY(dx, dz) + dy, dz + 0.5, ['#a06c46', '#8a5a39', '#c8cede'], 5, { speed: 1.9, life: 1.3, size: 3.8, gravity: 6, voxel: true });
+    game.fx.burst(11.5, 10.4, 20.5, SPECTRUM, 18, { speed: 2.2, life: 1.2, size: 3.6, gravity: 2.4 });
+    for (const [dx, dy, dz] of [[18, 0.4, 25], [19, 0.7, 26], [16, 0.3, 23]]) {
+      game.fx.burst(dx + 0.5, game.world.topY(dx, dz) + dy, dz + 0.5, ['#4a3f6c', '#8f7bff', '#31c0e0'], 5, { speed: 1.9, life: 1.3, size: 3.8, gravity: 6, voxel: true });
     }
-    run.anim = 22;
+    run.anim = 26;
     return MODE_PLAY;
   }
 
   if (n === 3) {
-    // This mirror turns the east prism's north branch away before it reaches Last Light, so the
-    // scene shows five relics burning and one still waiting on the sunline. BRANCH_CHAIN sends the
-    // west branch through four mirrors on its way to the Amber Crown: a live CHAIN of six.
-    game.placePiece(24, 14, 'mirror', 1);
-    placeAll(game, SOLUTION);
-    placeAll(game, BRANCH_CHAIN);
-    game.setSurge(11);
-    run.tide = 6;
-    run.nextSurge = 4.6;
+    // Sunset: the long-shadow hour. Ruby, emerald and sapphire ride mirrors into one converger,
+    // which fires a Golden Superbeam that wakes the Sapphire Shrine in a bloom of light.
+    game.setSun(3);
+    placeAll(game, SUNSET_OPTICS);
+    placeAll(game, [[10, 22, 'prism', 0], [8, 22, 'mirror', 0], [12, 22, 'mirror', 1]]);
+    stand(game, 27, 25);
     run.selected = 3;
-    run.hover = { x: 22, z: 26 };
-    run.score = 3480;
-    run.mined = 26;
-    run.placed = 6;
-    run.mirrors = 4;
-    run.blaze = 0;
-    run.inventory.prism = 1;
-    run.toast = { text: 'Light divides — two more relics wake', life: 2.8 };
-    stand(game, 19.5, 24.8);
+    run.hover = { x: 29, z: 26 };
+    run.score = 5240;
+    run.mined = 24;
+    run.placed = 9;
+    run.mirrors = 6;
+    run.maxChain = Math.max(5, run.maxChain);
+    run.inventory.prism = 2;
+    run.inventory.crystal = 3;
+    if (game.litCount() === 0) game.forceLit(1);
+    run.tide = 2;
+    run.tideTarget = 2;
+    run.nextSurge = 8.4;
+    run.toast = { text: 'Spectrum reforged — the Golden Superbeam fires', life: 3 };
     game.fx.texts.length = 0;
-    for (const relic of game.relics) {
-      if (relic.lit) game.fx.burst(relic.x + 0.5, 10.6, relic.z + 0.5, GOLD, 5, { speed: 1.1, life: 1.4, size: 3, gravity: 1.4 });
+    for (const shrine of game.shrines) {
+      if (shrine.lit) game.fx.burst(shrine.x + 0.5, 10.6, shrine.z + 0.5, [...GOLD, shrine.color], 22, { speed: 2.2, life: 1.8, size: 3.4, gravity: 1.6, up: 2.4 });
     }
-    run.anim = 34;
+    game.fx.ring(30.5, 10.5, 26.5, '#ffe9a8', 26, 1.8);
+    run.anim = 40;
     return MODE_PLAY;
   }
 
-  // Scene 4: the victory summary over a valley that has just lit every relic.
-  placeAll(game, SOLUTION);
-  placeAll(game, LASTLIGHT_CHAIN);
-  stand(game, 20.5, 27.5);
-  game.forceLit(6);
-  run.selected = 2;
-  run.hover = { x: 18, z: 23 };
+  // Scene 4: the Valley Awakened. The sunset convergence stays live, all three shrines and the
+  // Grand Sunspire are woken, and the prism sky aurora crowns the valley behind the stats card.
+  game.setSun(3);
+  placeAll(game, SUNSET_OPTICS);
+  placeAll(game, [[10, 22, 'prism', 0], [8, 22, 'mirror', 0], [12, 22, 'mirror', 1]]);
+  stand(game, 25, 26);
+  game.forceLit(3);
+  game.sunspire.lit = true;
+  game.sunspire.glow = 1.2;
+  run.selected = 4;
+  run.hover = { x: 31, z: 24 };
   run.tide = 0;
   run.tideTarget = 0;
-  run.nextSurge = 12;
-  run.time = 96.4;
-  run.mined = 41;
-  run.placed = 9;
+  run.nextSurge = 19;
+  run.time = 128.6;
+  run.mined = 38;
+  run.placed = 12;
   run.mirrors = 7;
+  run.convergers = 1;
   run.maxChain = Math.max(6, run.maxChain);
-  run.maxTide = 4;
+  run.maxTide = 3;
   run.blaze = 1;
-  run.score = 6120;
+  run.score = 9120;
   run.mode = MODE_WON;
-  run.end = { won: true, relics: 6, chain: run.maxChain, mirrors: 7, tide: 4, mined: 41, placed: 9, time: 96.4, score: 6120 };
-  run.toast = { text: 'Every Sun Relic blazes', life: 0 };
+  run.end = { won: true, shrines: 3, chain: run.maxChain, convergers: 1, mirrors: 7, tide: 3, sun: 'Sunset', mined: 38, placed: 12, time: 128.6, score: 9120 };
+  run.toast = { text: 'Valley Awakened', life: 0 };
   game.fx.clear();
-  for (const relic of game.relics) {
-    game.fx.burst(relic.x + 0.5, 11.4, relic.z + 0.5, GOLD, 14, { speed: 1.8, life: 2.2, size: 3.2, gravity: 2.2, up: 2.4 });
+  for (const shrine of game.shrines) {
+    game.fx.burst(shrine.x + 0.5, 11.4, shrine.z + 0.5, [...GOLD, shrine.color], 26, { speed: 2.6, life: 2.4, size: 3.6, gravity: 1.8, up: 3 });
   }
-  run.anim = 50;
+  game.fx.burst(20.5, 14.6, 20.5, [...GOLD, '#ff5470', '#4ee08a', '#5aa8ff'], 40, { speed: 3, life: 2.6, size: 4, gravity: 1.4, up: 3.4 });
+  run.anim = 62;
   return MODE_WON;
 }
-
